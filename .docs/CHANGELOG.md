@@ -9,7 +9,7 @@
   drawn polygon, instead of building a single mesh. Adds `STClutterData`
   (distance only, no height; fill packs, min/max count, margin, seed; snap
   mode, randomness chance, max detection range, collision mask, align to
-  normal) with no Materials resource. Adds `ShaperTech.SnapMode` (`DISABLED`,
+  normal) with no Materials resource. Adds `STClutterData.SnapMode` (`DISABLED`,
   `BOTTOM`, `TOP`, `BOTH`) and `MIN_FILL_COUNT`/`MAX_FILL_COUNT` constants.
   `STUtilsPolygon.get_triangle_point()`/`get_random_polygon_point()` now
   accept an optional seeded `RandomNumberGenerator` so fills are
@@ -85,15 +85,15 @@
   `get_position_3d()`, `get_rotation_3d()`), for positioning external 3D nodes
   (for example, spawning something) from a 2D-placed marker. It reuses the
   same parent/origin and container-cascading rules as every shaper, has no
-  `build()` step or caching (getters are always computed live), and draws an
+  cached transform state (getters are computed live), and draws an
   editor-only indicator for its rotation and height. See
   [Markers](markers.md).
 - Removed automated build triggering from all four shapers: `build_on_ready`,
   `build_mode`, `build_automatic_interval`, `build_nodes_in_editor`, and
   `build_nodes_deferred` are gone, along with the `STTimer` class they used.
   Shapers now build only when `build()` is called explicitly, via script or
-  the node's **Build** tool button. `STContainer.build_on_ready` is unchanged
-  and remains the only automatic-build option in the library.
+  the node's **Build** tool button. `STContainer.build_on_editor_ready` remains
+  the library's editor-ready build option; runtime scenes must call `build()`.
 - Removed editor scene ownership from all generated nodes (mesh, collision
   body, collision shape): they are always added as plain immediate children
   and are never saved with the scene, in the editor or at runtime.

@@ -16,11 +16,12 @@ For normal editor usage, start with [Getting started](getting-started.md).
 | `STUtilsMesh` | Implicit `RefCounted` | Static surface/mesh-building helpers |
 | `STUtilsPolygon` | Implicit `RefCounted` | Static polygon math helpers |
 | `STUtilsPresets` | Implicit `RefCounted` | Static preset shape point generators |
-| `STContainer` | `Node2D` | Recursive build dispatch, startup ownership, and position/modulate cascading |
+| `STContainer` | `Node2D` | Recursive build dispatch, editor-ready building, and position/modulate cascading |
 | `STMarker` | `Node2D` | Live 2D-to-3D transform conversion for positioning external 3D nodes |
 | `STAnchor3D` | `Node3D` | Syncs its own transform and visibility to its nearest 2D ancestry, so manually-placed 3D children follow along |
 | `STPolygon` | `Polygon2D` | Extruded polygon generation and polygon-editing tools |
 | `STFloor` | `Polygon2D` | Flat polygon generation and polygon-editing tools |
+| `STTrigger` | `Polygon2D` | 3D `Area3D` trigger volume generated from a polygon footprint |
 | `STSlope` | `Line2D` | Two-point profile/width generation and footprint preview |
 | `STWall` | `Line2D` | Polyline surface generation |
 | `STTerrain` | `Sprite2D` | Heightmap grid generation from a noise or image texture |
@@ -30,9 +31,11 @@ For normal editor usage, start with [Getting started](getting-started.md).
 | `STFloorData` | `Resource` | Floor geometry and collision settings |
 | `STSlopeData` | `Resource` | Slope geometry, curve, corners, and collision settings |
 | `STWallData` | `Resource` | Wall geometry, skew, and collision settings |
+| `STTriggerData` | `Resource` | Trigger volume geometry and collision settings |
 | `STTerrainData` | `Resource` | Terrain starting height, height scale, grid resolution, and collision settings |
 | `STCableData` | `Resource` | Cable geometry (independent per-point heights, sag), tube, wind, and collision settings (collision disabled by default) |
 | `STClutterData` | `Resource` | Clutter fill packs, min/max count, margin, seed, and snap settings; no height, no Materials resource |
+| `STSurfaceProfile` | `Resource` | Surface identifier stored on generated collision bodies |
 | `STPolygonMaterials` | `Resource` | Top, Bottom, Sides settings and override resolution |
 | `STFloorMaterials` | `Resource` | Top, Bottom settings and override resolution |
 | `STSlopeMaterials` | `Resource` | Slope, Sides, Back, Bottom settings and visibility flags |
@@ -40,6 +43,7 @@ For normal editor usage, start with [Getting started](getting-started.md).
 | `STTerrainMaterials` | `Resource` | Top-only settings; no Bottom or Override group |
 | `STCableMaterials` | `Resource` | Cable-only settings; no Bottom or Override group |
 | `STMesh` | `MeshInstance3D` | Generated mesh node with stored `shaper: Node2D` association |
+| `STArea` | `Area3D` | Generated trigger area with convex-shape and centroid accessors |
 | `STPivot3D` | `Node3D` | Generated, animation-safe transform handle inserted between a shaper's output and its parent |
 
 The shapers are independent concrete classes, not subclasses of a common custom
@@ -47,8 +51,9 @@ shaper base. Shared static logic lives in the `utils/` helper classes (see
 [Utility classes reference](#utility-classes-reference)) while each shaper
 retains its own ordered build stages.
 
-All classes have custom SVG class icons under `resources/icons`. Tool buttons
-use built-in editor-theme icon names through `@export_tool_button`.
+Editor-facing node and resource classes have custom SVG icons under
+`resources/icons`. Tool buttons use built-in editor-theme icon names through
+`@export_tool_button`.
 
 ## Data flow
 
@@ -71,15 +76,10 @@ collision is derived from that mesh.
 
 ## Build stages
 
-Each shaper resets its previous calculated arrays and mesh references, then:
-
-1. Initializes missing Data and Materials resources.
-2. Selects the output parent and calculates the horizontal origin.
-3. Creates/reuses its mesh node.
-4. Validates input and calculates transformed geometry.
-5. Emits each enabled material group into its own surface work.
-6. Assigns the resulting mesh, vertical placement, and visibility.
-7. Replaces generated collision according to current settings.
+Mesh-producing shapers initialize missing resources, select the output parent,
+calculate transformed geometry, emit enabled material groups, assign the mesh
+and visibility, then replace generated collision according to current settings.
+Their geometry paths differ:
 
 Polygon and Floor use `Geometry2D.triangulate_polygon`.
 Slope samples its two edges at the configured subdivisions.
@@ -91,6 +91,12 @@ Cable samples its sagging centerline at even `t` steps between its two
 (independently heighted) endpoints, expands each sample into a tube ring, and
 optionally swaps in a `ShaderMaterial` that animates wind sway on the GPU
 every frame, instead of rebuilding geometry per frame.
+
+`STClutter` instances its configured PackedScenes at sampled polygon positions.
+`STTrigger` builds an `STArea` with a `ConvexPolygonShape3D` from the polygon's
+bottom and top points; its translucent indicator mesh is editor-only. `STMarker`
+computes its transform live and builds only its editor indicator, while
+`STAnchor3D.build()` updates its own transform and visibility.
 
 STUtilsMesh surface completion skips empty vertex arrays, generates normals and
 tangents, and commits to the target ArrayMesh. Its triangle helper omits
@@ -110,7 +116,7 @@ class directly (for example `STUtilsMaterials.get_uv(...)`,
 | Class | File | Methods |
 | --- | --- | --- |
 | `STUtilsHierarchy` | `utils/st_utils_hierarchy.gd` | `has_container_ancestor`, `get_container_height_offset`, `get_mesh_height_offset`, `get_container_modulate`, `get_container_rotation`, `get_parent_origin`, `get_node2d_ancestor` |
-| `STUtilsNodes` | `utils/st_utils_nodes.gd` | `add_generated_node`, `add_generated_collision_node`, `update_mesh_node`, `update_collision`, `get_collision`, `get_collision_shape`, `build_children` |
+| `STUtilsNodes` | `utils/st_utils_nodes.gd` | `add_generated_node`, `add_generated_collision_node`, `update_mesh_node`, `update_collision`, `update_area_node`, `update_area_shape`, `get_collision`, `get_collision_shape`, `build_children` |
 | `STUtilsMaterials` | `utils/st_utils_materials.gd` | `get_material`, `get_modulated_material`, `get_reverse_faces`, `get_polygon_reverse_faces`, `get_uv`, `get_rotated_uv`, `rotate_uv` |
 | `STUtilsMesh` | `utils/st_utils_mesh.gd` | `add_triangle`, `add_quad`, `finish_surface` |
 | `STUtilsPolygon` | `utils/st_utils_polygon.gd` | `get_triangle_area`, `get_triangle_point`, `get_random_polygon_point`, `get_offsetted_polygon`, `get_flipped_polygon`, `get_merged_polygon`, `get_clipped_polygon` |
@@ -122,9 +128,9 @@ to the global random functions; `STClutter` passes its own seeded instance for
 reproducible fills.
 
 Generated node helpers look for matching `shaper` references under the selected
-parent when the cached reference is invalid. Generated mesh and collision nodes
-(`StaticBody3D` and `CollisionShape3D`) are added as immediate children and are
-never given scene ownership, so they never appear in the editor's Scene tree
+parent when the cached reference is invalid. Generated meshes, static collision
+bodies, trigger areas, and collision shapes are added as immediate children and
+are never given scene ownership, so they never appear in the editor's Scene tree
 and are never saved with the scene.
 
 These helpers are not a scene-wide registry. They do not migrate output when

@@ -8,8 +8,8 @@ Use the same node/data/material properties from GDScript as from the inspector.
 ## Build an existing subtree
 
 Attach this script to a `Node` with an `STContainer` child named `Shapers`.
-Set that container's `build_on_ready` to `false` in the inspector if this script
-should be the only startup build:
+Set that container's `build_on_editor_ready` to `false` in the inspector if this
+script should be the only editor-time build:
 
 ```gdscript
 extends Node
@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	var container: STContainer = STContainer.new()
 	container.name = "Shapers"
-	container.build_on_ready = false
+	container.build_on_editor_ready = false
 	container.height_offset = 1.0
 	add_child(container)
 
@@ -92,11 +92,33 @@ func add_corner_ramp(authoring_parent: Node, output_parent: Node3D) -> STSlope:
 	return ramp
 ```
 
+## Build a trigger volume
+
+`STTrigger` builds an `Area3D` from a closed polygon. Assign callbacks before
+building so the generated area's body/area signals are connected:
+
+```gdscript
+extends Node
+
+@onready var trigger: STTrigger = $STTrigger
+
+func _ready() -> void:
+	trigger.callback_body_entered = _on_body_entered
+	trigger.build()
+
+func _on_body_entered(body: Node3D) -> void:
+	print("Entered: ", body.name)
+```
+
+`get_area()` returns the generated `Area3D` after a build if you prefer to
+connect its signals directly. See [Trigger](trigger.md) for geometry, editor
+indicators, and collision settings.
+
 ## Position a 3D node with a marker
 
-`STMarker` is not a shaper: it has no `build()` step and generates no mesh. Its
-getters are always computed live from the marker's and its ancestors' current
-state, so there is nothing to call before reading them:
+`STMarker` does not generate a surface mesh. Its `build()` method refreshes the
+editor-only 3D indicator; transform getters are always computed live from the
+marker and its ancestors, so they do not depend on `build()`:
 
 ```gdscript
 func spawn_at_marker(marker: STMarker, scene: PackedScene, parent_3d: Node3D) -> Node3D:
@@ -179,28 +201,32 @@ in the tree by the time `build()` returns; no waiting is required.
 
 | Class | Method | Coordinate/result contract |
 | --- | --- | --- |
-| All four shapers | `build() -> void` | Recreates current output; does not return a mesh |
+| `STPolygon`, `STFloor`, `STSlope`, `STWall`, `STTerrain`, `STCable`, `STClutter`, `STTrigger` | `build() -> void` | Recreates the node's generated output |
 | `STContainer` | `build() -> void` | Builds its descendants recursively |
-| All four shapers | `get_collision() -> StaticBody3D` | Currently generated collision body, or `null` if none exists |
-| All four shapers | `get_collision_shape() -> CollisionShape3D` | Currently generated collision shape, or `null` if none exists |
-| `STPolygon`, `STFloor` | `get_random_point() -> Vector2` | Local drawn point, sampled by polygon area; zero if unusable |
+| `STMarker` | `build() -> void` | Refreshes the editor-only transform indicator |
+| `STPolygon`, `STFloor`, `STSlope`, `STWall`, `STTerrain`, `STCable` | `get_collision() -> STStaticBody` | Currently generated static collision body, or `null` if none exists |
+| `STPolygon`, `STFloor`, `STSlope`, `STWall`, `STTerrain`, `STCable` | `get_collision_shape() -> CollisionShape3D` | Currently generated collision shape, or `null` if none exists |
+| `STPolygon`, `STFloor`, `STClutter`, `STTrigger` | `get_random_point() -> Vector2` | Samples the local drawn polygon; returns zero if unusable |
 | `STSlope` | `get_polygon_points() -> PackedVector2Array` | Last-built local rectangular footprint, four points |
 | `STSlope` | `get_polygon_border() -> PackedVector2Array` | Same footprint, closed with a fifth point |
 | `STWall` | `get_calculated_points() -> PackedVector2Array` | Last-built rotated/offset points before scale division |
-| `STTerrain` | `build() -> void` | Rebuilds the heightmap grid; has no `get_random_point()` |
-| All data classes | `get_top_position() -> float` | Distance plus nominal height, or distance alone for Floor; starting height plus height scale for Terrain |
+| `STCable` | `get_centerline_points() -> PackedVector3Array` | Centerline samples from the most recent build |
+| `STClutter` | `get_instances() -> Array[Node3D]` | Currently generated scene instances |
+| `STTrigger` | `get_area() -> Area3D` | Generated 3D trigger volume |
+| `STPolygon`, `STFloor`, `STSlope`, `STWall`, `STTerrain`, `STCable`, `STClutter`, `STTrigger` | `get_pivot() -> Node3D` | External or generated output pivot, or `null` when disabled |
+| `STPolygonData`, `STFloorData`, `STSlopeData`, `STWallData`, `STTerrainData`, `STCableData`, `STTriggerData` | `get_top_position() -> float` | Data-level top reference; not a world-space height |
 
-`get_collision()` returns whatever `StaticBody3D` currently exists under the
+`get_collision()` returns whatever `STStaticBody` currently exists under the
 generated mesh node, independent of whether collision is enabled; use it to
 toggle collision on demand (for example, via `get_collision_shape().disabled`
 or by zeroing its `collision_layer`/`collision_mask`) without calling
 `build()`. `get_collision_shape()` is a shortcut for the body's
 `CollisionShape3D` child, since `StaticBody3D` itself has no `disabled`
-property.
-Returns `null` before the first build, or whenever `data.collision_enabled`
+property. Returns `null` before the first build, or whenever `data.collision_enabled`
 (or its in-editor counterpart) was off during the last build.
 
-`STMarker` is not one of the four shapers and has no `build()` step:
+`STMarker` does not generate mesh output, but has a `build()` method for its
+editor indicator:
 
 | Class | Method | Coordinate/result contract |
 | --- | --- | --- |
@@ -215,8 +241,9 @@ rather than returning a value:
 | --- | --- | --- |
 | `STAnchor3D` | `build() -> void` | Sets its own `position`/`rotation.y`/`visible` from its nearest `Node2D` ancestor and ancestor `STContainer` offsets; does nothing if there is no `Node2D` ancestor |
 
-The top-position getters exclude container offsets, geometry Y offset, output
-transforms, wall skew, and curve overshoot. They are not world-height queries.
+The top-position getters exclude container offsets, geometry Y offset, and
+output transforms; they also do not account for wall skew or slope curve
+overshoot. They are not world-height queries.
 
 To convert a Polygon/Floor random point to the unskewed horizontal mesh space,
 use the same origin calculation as the builder, then geometry rotation/offset
@@ -238,10 +265,13 @@ Enums live on `ShaperTech`:
 
 | Enum | Values, in declaration order |
 | --- | --- |
-| `PresetType` | `NONE`, `CIRCLE`, `RECTANGLE`, `TORUS` |
+| `PresetType` | `NONE`, `CIRCLE`, `RECTANGLE`, `TORUS`, `BLOB` |
 | `MaterialType` | `SOLID`, `TRANSPARENT`, `DISABLED` |
 | `MaterialReverseFacesMode` | `DISABLED`, `ENABLED`, `AUTOMATIC` |
 
 Common constants are `DEFAULT_GEOMETRY_SCALE = 32.0` and collision layer/mask
 defaults of `1`. Use enum names rather than saving assumptions about integer
 positions in scripts.
+
+`STClutterData` declares its own `SnapMode` enum: `DISABLED`, `BOTTOM`, `TOP`,
+and `BOTH`.

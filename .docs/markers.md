@@ -17,15 +17,15 @@ drawing or building any geometry of its own.
 | `geometry_scale` | `32.0` | Drawing units per horizontal 3D unit, same meaning/default as every shaper Data resource's `geometry_scale` |
 | `parent_custom_node` | `null` | Output reference node; `null` means the marker itself |
 | `parent_sync_position` | `true` | Selects the origin calculation, identical to every shaper (see [Coordinates and building](coordinates-and-building.md)) |
+| `build() -> void` / Build button | N/A | Refreshes the editor-only 3D indicator |
 | `get_transform_3d() -> Transform3D` | N/A | Combined position and rotation |
 | `get_position_3d() -> Vector3` | N/A | Horizontal origin divided by `geometry_scale`, plus `height` and ancestor container height offsets |
 | `get_rotation_3d() -> float` | N/A | Y-axis yaw in radians |
 
-There is no `build()` method, no tool button, and nothing is cached: every
-getter recomputes its result from the marker's and its ancestors' current
-state each time it is called. Moving, rotating the marker, or changing
-`height` is immediately reflected the next time you call a getter — there is
-no separate step to trigger.
+`build()` only refreshes the editor-only 3D indicator. It does not cache or
+update the transform getters: each getter recomputes its result from the
+marker's and its ancestors' current state. Moving or rotating the marker, or
+changing `height`, is reflected the next time you call a getter.
 
 ## Position, rotation, and height
 

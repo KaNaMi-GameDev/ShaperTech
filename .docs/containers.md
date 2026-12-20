@@ -15,7 +15,7 @@ resources. It does not generate a mesh of its own.
 | `rotation: float` (built-in) | `0.0` | Standard Godot 2D transform; also added to every descendant shaper's `geometry_rotation` so generated geometry rotates to match |
 | `modulate: Color` (built-in) | `Color.WHITE` | Tints all descendant shapers' surfaces, blended with their own `_modulate` settings |
 | `height_offset: float` | `0.0` | Adds a 3D-unit vertical offset to all descendant shapers |
-| `build_on_ready: bool` | `true` | Whether the outermost container builds its subtree on startup |
+| `build_on_editor_ready: bool` | `true` | Build this container's subtree when it becomes ready in the editor; has no runtime effect |
 | `build() -> void` / Build button | N/A | Immediately requests builds throughout the subtree |
 
 `position`, `rotation`, and `modulate` are the regular built-in
@@ -31,8 +31,8 @@ points rather than a full authoring transform;
 (there is no third 2D axis), so it remains a dedicated plugin property read
 explicitly at build time.
 
-`build_on_ready` is a simple Boolean: it either builds the subtree at startup
-or it does not, with no separate editor-only/runtime modes.
+`build_on_editor_ready` only controls building inside the editor. Runtime scenes
+must call `build()` from a script when output is needed.
 
 > **Migration note:** existing scenes that saved an `STContainer` node as type
 > `Node` must have that node's type changed to `Node2D` (and `position`
@@ -76,9 +76,9 @@ reference Y is `5` and height is `2` has nominal endpoints at `5` and `7`.
 Any transforms inherited by the output mesh apply afterward.
 
 Offsets can be positive or negative. They are read from ancestors on **every**
-build, including a shaper's own automatic rebuild. A nested container built on
-its own still includes its outer containers' offsets. No adjusted height is
-written into shared resources.
+build, including editor-ready and manual builds. A nested container built on its
+own still includes its outer containers' offsets. No adjusted height is written
+into shared resources.
 
 ## Horizontal position
 
@@ -119,19 +119,25 @@ colors. Like `height_offset`, this is read from ancestors on every build and
 never written into shared resources, so the same material can be reused by
 shapers under different containers without side effects.
 
-## Startup precedence
+## Editor and runtime building
 
-Godot readies child nodes before parents. Shapers never build on their own
-`_ready()`; only `STContainer.build_on_ready` can trigger a build at startup,
-and it does so by calling `build()` explicitly on its descendants.
+`STContainer._ready()` builds only when the editor is running and
+`build_on_editor_ready` is true. It does not automatically build at runtime.
+Shaper nodes do not build on their own in `_ready()`.
 
-| Outermost container | Startup outcome |
-| --- | --- |
-| `build_on_ready = true` | Builds the whole subtree, including nested containers whose flag is false |
-| `build_on_ready = false` | No descendant startup builds are requested by these classes |
+Godot readies child nodes before parents. Nested containers with the default
+setting can therefore build their subtree once at their own ready time, then be
+built again when an ancestor container becomes ready. To avoid duplicate editor
+builds, leave the outermost container enabled and set `build_on_editor_ready`
+to false on nested containers.
 
-Calling `build()` manually always builds that subtree, independent of all
-`build_on_ready` settings.
+| Setting | Editor behavior | Runtime behavior |
+| --- | --- | --- |
+| `build_on_editor_ready = true` | Builds this container's subtree when it becomes ready | No automatic build |
+| `build_on_editor_ready = false` | Does not build automatically | No automatic build |
+
+Calling `build()` manually always builds that subtree, independent of the
+setting. In a runtime scene, call it after the authoring nodes enter the tree.
 
 ## Recommended usage
 

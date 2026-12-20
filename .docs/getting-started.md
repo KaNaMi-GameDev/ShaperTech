@@ -4,13 +4,14 @@
 
 ## Install
 
-Use Godot 4.7.1. Copy the complete ShaperTech folder into your project's root so
+Use Godot 4.8 or higher. Copy the complete ShaperTech folder into your project's root so
 the library is located at `res://ShaperTech`.
 
 Preserve the `.gd.uid` files and bundled resources. The global defaults use UID
-preloads, and the solid material references a texture at
-`res://ShaperTech/resources/st_default_texture.png`. Renaming or moving the folder
-requires updating those references; this is not a path-independent addon.
+preloads. The solid material's current fallback texture path is
+`res://modules/ShaperTech/resources/textures/st_txt_default.png`; update that
+reference if the resource UID does not resolve after moving the folder. This is
+not a path-independent addon.
 
 Open the project in Godot and allow the import and script scan to finish. The
 `class_name` scripts register the custom types and their SVG icons. There is no
@@ -51,8 +52,9 @@ The original Godot polygon-editing tools remain the way to edit its outline.
 4. Press the platform's **Build** button, or press **Build** on `Shapers`.
    Inspect the result in the 3D workspace: it is 4 units long, 2 units deep,
    and 2 units tall before any scene-parent transforms.
-5. Position the camera to look at the platform and configure lighting. Run the
-   scene. The container's default `build_on_ready = true` rebuilds its descendants.
+5. Position the camera to look at the platform and configure lighting. In the
+   editor, the container's default `build_on_editor_ready = true` builds its
+   descendants when it becomes ready.
 
 The same polygon would produce a flat 4-by-2 surface with `STFloor`.
 For ramps, create `STSlope` on a `Line2D` with exactly two points. For walls,
@@ -63,22 +65,21 @@ use `STWall` on a `Line2D` with two or more points.
 Shapers never build on their own; call `build()`, or press **Build** in the
 inspector. Pressing **Build** always runs a build immediately.
 
-For predictable runtime generation, use an outer `STContainer` with startup
-building enabled (`build_on_ready = true`, the default), or call `build()`
-yourself from a script after adding the shaper to the tree. See
+`STContainer.build_on_editor_ready` controls editor-ready building only. For
+runtime generation, call `build()` from a script after adding the shaper or
+container to the tree. See
 [Coordinates and building](coordinates-and-building.md) for details.
 
 ## Regenerating output
 
 Generated mesh and collision nodes are never owned or saved with the scene,
 even when created in the editor: they exist only in the running editor/game
-session. For a regenerate-on-start workflow, save only the authoring nodes and
-resources, and let an `STContainer` (or your own script) rebuild them at
-startup.
+session. Save only the authoring nodes and resources. Let an `STContainer` build
+them in the editor or call `build()` from a runtime script.
 
 ## Next steps
 
 Read [Coordinates and building](coordinates-and-building.md) before introducing
 custom output parents or nonzero offsets. Use the individual
-[polygon](polygon.md), [floor](floor.md), [slope](slope.md), and [wall](wall.md)
-guides for shape-specific settings.
+[polygon](polygon.md), [floor](floor.md), [trigger](trigger.md), [slope](slope.md),
+and [wall](wall.md) guides for shape-specific settings.

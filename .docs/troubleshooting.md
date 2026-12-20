@@ -11,11 +11,12 @@ Check the input and trigger before changing materials:
 | Polygon/Floor points | At least three valid, nondegenerate outline points |
 | Slope points | Exactly two distinct points |
 | Wall points | Two or more, without unintended zero-length segments |
+| Trigger points and height | At least three points and positive `geometry_height`; runtime areas have no visible mesh |
 | Geometry scale | Greater than zero |
 | Polygon height | Positive if you expect a block; default is zero |
 | Material types | At least one relevant group is not DISABLED |
 | Slope flags | Exterior or inward-face flags enabled for the desired group |
-| Build trigger | Press Build (tool button or `build()` call); nothing builds automatically |
+| Build trigger | Press Build or call `build()`; editor-ready container builds use `build_on_editor_ready` |
 | Runtime view | A camera that sees the generated location and suitable lighting |
 
 An invalid build resets cached geometry and can clear previous visible output;
@@ -27,10 +28,10 @@ Generated mesh and collision nodes are never owned/saved: they only exist for
 the current editor or game session. Nothing builds at runtime unless something
 calls `build()` there too.
 
-Shapers never build on their own at startup; only `STContainer.build_on_ready`
-(or your own script) can trigger a build when the scene enters the tree.
-Check the **outermost** container's `build_on_ready`. If it is false, no
-descendant startup builds are requested by these classes.
+Shapers do not build automatically at runtime. `STContainer.build_on_editor_ready`
+only builds in the editor; call `build()` from a runtime script. In the editor,
+check that setting on the container and disable it on nested containers if you
+want to avoid duplicate builds as children become ready before their parents.
 
 ## A surface vanishes from one side
 
@@ -65,8 +66,8 @@ If a 3D node you positioned with `get_transform_3d()` doesn't match where the
 marker's indicator points, check that you read the transform *after* adding the
 marker to the scene tree (origin and ancestor offsets depend on tree context),
 and that you didn't cache the `Transform3D` somewhere and reuse it after moving
-the marker: there is no `build()` step here, so every call recomputes from
-current state, but a value you stored earlier does not update itself.
+the marker: `build()` refreshes only the editor indicator, while each getter
+recomputes from current state. A value you stored earlier does not update itself.
 [Markers](markers.md) covers the exact formula, including the rotation-sign
 relationship between the marker's 2D rotation and the resulting 3D yaw.
 

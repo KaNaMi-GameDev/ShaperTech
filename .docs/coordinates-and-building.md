@@ -86,12 +86,13 @@ to reparent them automatically.
 
 ## Building
 
-All four shaper nodes build only on demand: call `build()` directly, press the
-node's **Build** tool button in the inspector, or let an ancestor
-`STContainer.build()` call it for you. Nothing builds automatically on
-`_ready()`, on a timer, or in response to a property change.
-[Containers](containers.md) covers `STContainer.build_on_ready`, the only
-automatic-build option in the library.
+Shapers and trigger volumes build when requested: call `build()` directly, press
+the node's **Build** tool button in the inspector, or let an ancestor
+`STContainer.build()` call it. Property changes do not trigger a rebuild.
+`STContainer.build_on_editor_ready` defaults to true and builds its subtree when
+it becomes ready in the editor. It has no runtime effect; call `build()` from a
+runtime script when the scene needs generated output. See
+[Containers](containers.md) for nested-container behavior.
 
 On `STPolygon` and `STFloor`, the Expand/Shrink, Flip, Jitter, Subdivide
 (STPolygon only), and preset **Apply** tool buttons also call `build()`
@@ -112,18 +113,20 @@ with the scene; a build always starts from scratch on the next run.
 
 ## Collision
 
-All data resource classes expose:
+`STPolygon`, `STFloor`, `STSlope`, `STWall`, `STTerrain`, and `STCable` expose
+these collision settings in their Data resources. Collision is enabled by
+default for all of them except `STCable`.
 
 | Property | Default | Purpose |
 | --- | --- | --- |
-| `collision_enabled` | `false` | Generates a static triangle-mesh collision body |
+| `collision_enabled` | `true` (false for `STCable`) | Generates a static triangle-mesh collision body |
 | `collision_enabled_in_editor` | `false` | Also permits generation while editing |
 | `collision_layer` | `1` | Physics layer bitmask |
 | `collision_mask` | `1` | Physics mask bitmask |
 
-The builder creates a `StaticBody3D` and `CollisionShape3D` below the mesh, using
-`Mesh.create_trimesh_shape()`. This is static, concave mesh collision, not a convex
-or dynamic-body representation.
+The builder creates an `STStaticBody` and `CollisionShape3D` below the mesh,
+using `Mesh.create_trimesh_shape()`. This is static, concave mesh collision,
+not a convex or dynamic-body representation.
 
 Collision comes from **emitted mesh surfaces**, not from a separate sealed volume.
 Disabled faces do not contribute triangles. A transparent surface can still
@@ -133,3 +136,8 @@ Every collision update first removes existing direct `StaticBody3D` children fro
 the generated mesh. Disabling collision and rebuilding therefore clears previous
 collision. Do not put unrelated bodies under a generated `STMesh`.
 Runtime visibility changes do not disable physics; manage collision separately.
+
+`STTrigger` instead creates an `Area3D` with a `ConvexPolygonShape3D`. Its
+`collision_enabled` and `collision_enabled_in_editor` settings control the
+area's monitoring and monitorable state. `STClutterData.snap_collision_mask`
+only filters scatter-snap raycasts; clutter does not create collision bodies.

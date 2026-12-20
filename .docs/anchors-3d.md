@@ -65,9 +65,9 @@ rendering alpha, not the `visible` property, so it does not hide an
 
 ## Participates in recursive building
 
-Like the four shapers, `STAnchor3D` joins `STContainer`'s recursive build
-dispatch: calling `build()` on an ancestor container also rebuilds every
-descendant `STAnchor3D`. It also has its own **Build** tool button for
+`STAnchor3D` joins `STContainer`'s recursive build dispatch: calling `build()` on
+an ancestor container also rebuilds every descendant `STAnchor3D`. It also has
+its own **Build** tool button for
 standalone manual triggering.
 
 ## Usage example

@@ -31,7 +31,7 @@ seed, polygon, and settings always reproduce the same fill.
 
 ## Snapping
 
-`snap_mode` (`ShaperTech.SnapMode`: `DISABLED`, `BOTTOM`, `TOP`, `BOTH`)
+`snap_mode` (`STClutterData.SnapMode`: `DISABLED`, `BOTTOM`, `TOP`, `BOTH`)
 casts a ray from each instance's placed position toward `Vector3.DOWN`,
 `Vector3.UP`, or (for `BOTH`) a direction chosen per instance using
 `snap_randomness_chance` as the probability of choosing `TOP` over `BOTTOM`.
