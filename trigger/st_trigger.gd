@@ -152,7 +152,7 @@ func _notification(what: int) -> void:
 		return
 	
 	match what:
-		NOTIFICATION_VISIBILITY_CHANGED:
+		NOTIFICATION_VISIBILITY_CHANGED when data.geometry_sync_visibility:
 			_indicator.visible = is_visible_in_tree()
 
 
@@ -217,6 +217,7 @@ func _update_indicator() -> void:
 		STUtilsNodes.add_generated_node(_indicator, _area)
 	
 	_indicator.mesh = _get_indicator_mesh() if not _hull_points.is_empty() else null
+	_indicator.visible = is_visible_in_tree() if data.geometry_sync_visibility else true
 
 
 func _get_indicator_mesh() -> ArrayMesh:

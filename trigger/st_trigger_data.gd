@@ -14,6 +14,7 @@ const INDICATOR_COLOR: Color = Color("8eefda", 0.05)
 @export_range(0.0, 100.0, 0.001, "or_greater") var geometry_height: float
 @export_range(-360.0, 360.0, 1.0, "degrees") var geometry_rotation: float
 @export var geometry_position_offset: Vector3
+@export var geometry_sync_visibility: bool = true
 @export_range(
 	ShaperTech.BOUNDS_GEOMETRY_SCALE.x,
 	ShaperTech.BOUNDS_GEOMETRY_SCALE.y,
